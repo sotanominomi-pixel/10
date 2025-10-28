@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>N Clock</title>
+<style>
+  body { background: #fff; font-family: -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+  .mode-switch { margin-bottom: 20px; }
+  .mode-switch button { font-size: 18px; padding: 8px 16px; margin: 0 5px; cursor: pointer; }
+  #clockCanvas { background: #000; border-radius: 50%; }
+  .slider-container { margin-top: 20px; }
+  input[type=range] { width: 300px; }
+  .stopwatch { font-size: 48px; font-weight: bold; margin-bottom: 20px; }
+  .stopwatch button { font-size: 18px; padding: 8px 16px; margin: 0 5px; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div class="mode-switch">
+  <button id="clockBtn">時計</button>
+  <button id="stopwatchBtn">ストップウォッチ</button>
+</div>
+
+<canvas id="clockCanvas" width="300" height="300"></canvas>
+
+<div class="stopwatch" id="stopwatch" style="display:none;">00:00:00</div>
+<div class="stopwatch-controls" style="display:none;">
+  <button id="startStopBtn">START</button>
+  <button id="resetBtn">RESET</button>
+</div>
+
+<div class="slider-container">
+  <label>1日の長さ: <span id="speedDisplay">24</span> 時間</label><br>
+  <input type="range" id="speedSlider" min="12" max="48" value="24">
+</div>
+
+<script>
+const canvas = document.getElementById('clockCanvas');
+const ctx = canvas.getContext('2d');
+const radius = canvas.width / 2;
+ctx.translate(radius, radius);
+
+let speed = 24; // 1日の時間
+const speedSlider = document.getElementById('speedSlider');
+const speedDisplay = document.getElementById('speedDisplay');
+
+speedSlider.oninput = () => {
+  speed = Number(speedSlider.value);
+  speedDisplay.textContent = speed;
+};
+
+// モード切替
+const clockBtn = document.getElementById('clockBtn');
+const stopwatchBtn = document.getElementById('stopwatchBtn');
+const stopwatchDiv = document.getElementById('stopwatch');
+const stopwatchControls = document.querySelector('.stopwatch-controls');
+const clockCanvasDiv = canvas;
+
+let mode = 'clock';
+clockBtn.onclick = () => { mode='clock'; canvas.style.display='block'; stopwatchDiv.style.display='none'; stopwatchControls.style.display='none'; };
+stopwatchBtn.onclick = () => { mode='stopwatch'; canvas.style.display='none'; stopwatchDiv.style.display='block'; stopwatchControls.style.display='block'; };
+
+// 時計
+function drawClock() {
+  ctx.clearRect(-radius, -radius, canvas.width, canvas.height);
+
+  // 盤面
+  ctx.beginPath();
+  ctx.arc(0, 0, radius-5, 0, 2*Math.PI);
+  ctx.fillStyle = '#000';
+  ctx.fill();
+
+  // 文字
+  ctx.fillStyle = '#fff';
+  ctx.font = '24px sans-serif';
+  ['12','3','6','9'].forEach((num, i)=>{
+    const ang = i*Math.PI/2 - Math.PI/2;
+    const x = Math.cos(ang)* (radius-35);
+    const y = Math.sin(ang)* (radius-35)+10;
+    ctx.fillText(num, x-10, y);
+  });
+
+  // 中央N
+  ctx.font = '28px sans-serif';
+  ctx.fillStyle = '#fff';
+  ctx.fillText('N', -10, 10);
+
+  // 時刻計算
+  const now = new Date();
+  const totalSeconds = now.getHours()*3600 + now.getMinutes()*60 + now.getSeconds();
+  const customTotalSeconds = totalSeconds * (24/speed);
+
+  const h = (customTotalSeconds/3600)%12;
+  const m = (customTotalSeconds/60)%60;
+  const s = customTotalSeconds%60;
+
+  // 時針
+  drawHand((h/12)*2*Math.PI, radius*0.5, 6, '#fff');
+  // 分針
+  drawHand((m/60)*2*Math.PI, radius*0.75, 4, '#fff');
+  // 秒針
+  drawHand((s/60)*2*Math.PI, radius*0.9, 2, '#ff0000');
+}
+
+function drawHand(pos, length, width, color) {
+  ctx.beginPath();
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
+  ctx.moveTo(0,0);
+  ctx.rotate(pos - Math.PI/2);
+  ctx.lineTo(0, length);
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.rotate(- (pos - Math.PI/2));
+}
+
+// ストップウォッチ
+let swTime = 0;
+let swRunning = false;
+const swDisplay = document.getElementById('stopwatch');
+const startStopBtn = document.getElementById('startStopBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+startStopBtn.onclick = () => { swRunning = !swRunning; startStopBtn.textContent = swRunning?'STOP':'START'; };
+resetBtn.onclick = () => { swTime=0; updateSW(); };
+
+function updateSW() {
+  const hr = Math.floor(swTime/3600);
+  const min = Math.floor(swTime/60)%60;
+  const sec = Math.floor(swTime%60);
+  swDisplay.textContent = `${String(hr).padStart(2,'0')}:${String(min).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+
+// メインループ
+setInterval(() => {
+  if(mode==='clock') drawClock();
+  if(mode==='stopwatch' && swRunning){
+    swTime += 1 * (24/speed);
+    updateSW();
+  }
+}, 1000/30);
+</script>
+
+</body>
+</html>
